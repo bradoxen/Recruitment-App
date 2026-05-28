@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // pdf-parse reads test files from disk at require-time; exclude from webpack bundling
-  serverExternalPackages: ['pdf-parse'],
+  experimental: {
+    // pdf-parse reads test files from disk at require-time; exclude from webpack bundling
+    serverComponentsExternalPackages: ['pdf-parse'],
+  },
 };
 
 export default nextConfig;
