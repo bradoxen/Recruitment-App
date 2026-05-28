@@ -181,6 +181,7 @@ export async function POST(req: NextRequest) {
 
         return {
           candidateId,
+          candidateName:        candidate.full_name,
           jobId,
           jobTitle:             job.title,
           clientName,
@@ -193,6 +194,7 @@ export async function POST(req: NextRequest) {
         console.error('[match]', { candidateId, jobId }, err)
         return {
           candidateId,
+          candidateName:       candidate.full_name,
           jobId,
           jobTitle:            job.title,
           clientName,

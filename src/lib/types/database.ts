@@ -126,6 +126,7 @@ export interface Client {
   industry: string | null
   country: string | null
   city: string | null
+  website: string | null
   primary_contact_name: string | null
   primary_contact_email: string | null
   primary_contact_phone: string | null
