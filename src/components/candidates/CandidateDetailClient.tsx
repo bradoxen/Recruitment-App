@@ -5,16 +5,43 @@ import Link from 'next/link'
 import {
   ArrowLeft, Sparkles, MapPin, Phone, Mail, MessageSquare,
   Briefcase, GraduationCap, Globe, FileText, Clock, ExternalLink,
+  Loader2, CheckCircle2, AlertCircle,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { StatusBadge } from './StatusBadge'
 import { ParseStatusBadge } from './ParseStatusBadge'
-import { APPLICATION_STATUS_LABELS, APPLICATION_STATUS_COLORS, DOC_VERIFICATION_COLORS, DOC_VERIFICATION_LABELS, DOCUMENT_TYPE_LABELS } from '@/lib/utils/constants'
+import {
+  APPLICATION_STATUS_LABELS,
+  APPLICATION_STATUS_COLORS,
+  DOC_VERIFICATION_COLORS,
+  DOC_VERIFICATION_LABELS,
+  DOCUMENT_TYPE_LABELS,
+} from '@/lib/utils/constants'
 import { formatDate, formatRelative, formatExperience, formatFileSize } from '@/lib/utils/formatters'
+import { createDynamicClient } from '@/lib/supabase/client'
 import type { Candidate, Application, Document, FollowUp, AuditLog } from '@/lib/types/database'
+
+interface MatchResult {
+  jobId: string
+  jobTitle: string
+  clientName: string | null
+  alignmentPoints: string[]
+  gaps: string[]
+  clarifyingQuestions: string[]
+  notes: string
+  error?: string
+}
 
 interface Props {
   candidate: Candidate
@@ -43,9 +70,19 @@ export function CandidateDetailClient({
   documents,
   messages,
   timeline,
-  initialTab,
+  recruiterId,
+  agencyId,
 }: Props) {
-  const [activeTab, setActiveTab] = useState(initialTab)
+  const [activeTab, setActiveTab] = useState('profile')
+  const [aiSummary, setAiSummary] = useState<string | null>(candidate.ai_summary)
+  const [summaryLoading, setSummaryLoading] = useState(false)
+  const [matchOpen, setMatchOpen] = useState(false)
+  const [matchLoading, setMatchLoading] = useState(false)
+  const [matchResults, setMatchResults] = useState<MatchResult[] | null>(null)
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null)
+  const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(
+    new Set(applications.map((app) => (app.job as { id: string } | undefined)?.id).filter((id): id is string => Boolean(id)))
+  )
 
   const initials = candidate.full_name
     .split(' ')
@@ -53,6 +90,108 @@ export function CandidateDetailClient({
     .join('')
     .slice(0, 2)
     .toUpperCase()
+
+  async function handleGenerateSummary() {
+    if (!candidate.cv_raw_text && !candidate.skills.length && !candidate.work_history.length) {
+      toast.error('No CV data available — upload a CV first')
+      return
+    }
+    setSummaryLoading(true)
+    try {
+      const res = await fetch('/api/ai/summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidateId: candidate.id }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Failed')
+      setAiSummary(json.summary)
+      toast.success('AI summary generated')
+    } catch {
+      toast.error('Summary generation failed. Please try again.')
+    } finally {
+      setSummaryLoading(false)
+    }
+  }
+
+  async function handleFindMatchingJobs() {
+    setMatchOpen(true)
+    setMatchLoading(true)
+    setMatchResults(null)
+
+    try {
+      const supabase = createDynamicClient()
+      const { data: jobs, error } = await supabase
+        .from('jobs')
+        .select('id, title, client:clients(company_name)')
+        .eq('agency_id', agencyId)
+        .eq('status', 'open')
+        .limit(20)
+
+      if (error) throw new Error(error.message)
+
+      const openJobs = (jobs ?? []) as Array<{ id: string; title: string }>
+      if (openJobs.length === 0) {
+        toast.info('No open jobs available to match against')
+        setMatchOpen(false)
+        setMatchLoading(false)
+        return
+      }
+
+      const res = await fetch('/api/ai/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidateId: candidate.id, jobIds: openJobs.map((j) => j.id) }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error ?? 'Match analysis failed')
+      setMatchResults(json.results ?? [])
+    } catch {
+      toast.error('Something went wrong. Please try again.')
+      setMatchOpen(false)
+    } finally {
+      setMatchLoading(false)
+    }
+  }
+
+  async function handleApplyToJob(result: MatchResult) {
+    setApplyingJobId(result.jobId)
+    const supabase = createDynamicClient()
+    try {
+      const { error: insertError } = await supabase.from('applications').insert({
+        agency_id:              agencyId,
+        candidate_id:           candidate.id,
+        job_id:                 result.jobId,
+        status:                 'applied',
+        status_changed_by:      recruiterId,
+        status_changed_at:      new Date().toISOString(),
+        is_ai_suggested:        true,
+        recruiter_confirmed:    true,
+        ai_match_explanation:   result.notes,
+        ai_suggested_strengths: result.alignmentPoints,
+        ai_suggested_gaps:      result.gaps,
+        ai_clarifying_questions: result.clarifyingQuestions,
+      })
+      if (insertError) throw new Error(insertError.message)
+
+      await supabase.from('audit_log').insert({
+        agency_id:   agencyId,
+        actor_type:  'recruiter',
+        actor_id:    recruiterId,
+        action:      'application_created',
+        entity_type: 'application',
+        entity_id:   candidate.id,
+        details:     { job_id: result.jobId, via: 'ai_match', job_title: result.jobTitle },
+      })
+
+      setAppliedJobIds((prev) => new Set(Array.from(prev).concat(result.jobId)))
+      toast.success(`Applied to ${result.jobTitle}`)
+    } catch {
+      toast.error('Something went wrong. Please try again.')
+    } finally {
+      setApplyingJobId(null)
+    }
+  }
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -175,8 +314,38 @@ export function CandidateDetailClient({
 
         {/* PROFILE TAB */}
         <TabsContent value="profile" className="mt-5 space-y-5">
+          {/* AI action buttons */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-8 text-xs"
+              onClick={handleGenerateSummary}
+              disabled={summaryLoading}
+            >
+              {summaryLoading
+                ? <Loader2 size={12} className="animate-spin" />
+                : <Sparkles size={12} style={{ color: 'var(--brand-accent)' }} />
+              }
+              {aiSummary ? 'Regenerate Summary' : 'Generate AI Summary'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-8 text-xs"
+              onClick={handleFindMatchingJobs}
+              disabled={matchLoading}
+            >
+              {matchLoading
+                ? <Loader2 size={12} className="animate-spin" />
+                : <Sparkles size={12} style={{ color: 'var(--brand-accent)' }} />
+              }
+              Find Matching Jobs
+            </Button>
+          </div>
+
           {/* AI Summary */}
-          {candidate.ai_summary && (
+          {aiSummary && (
             <Card className="p-4 border" style={{ borderColor: 'var(--brand-border)' }}>
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles size={14} style={{ color: 'var(--brand-accent)' }} />
@@ -186,7 +355,7 @@ export function CandidateDetailClient({
                 </span>
               </div>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--brand-text-muted)' }}>
-                {candidate.ai_summary}
+                {aiSummary}
               </p>
             </Card>
           )}
@@ -457,6 +626,122 @@ export function CandidateDetailClient({
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Match Results Modal */}
+      <Dialog open={matchOpen} onOpenChange={(open) => { if (!matchLoading) setMatchOpen(open) }}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles size={16} style={{ color: 'var(--brand-accent)' }} />
+              Job Match Analysis
+              <span className="ai-badge ml-1"><Sparkles size={9} className="inline mr-0.5" />AI</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {matchLoading ? (
+            <div className="space-y-4 py-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2 p-4 rounded-lg border" style={{ borderColor: 'var(--brand-border)' }}>
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-16 w-full mt-2" />
+                </div>
+              ))}
+              <p className="text-xs text-center" style={{ color: 'var(--brand-text-muted)' }}>
+                Analysing against open jobs…
+              </p>
+            </div>
+          ) : matchResults && matchResults.length === 0 ? (
+            <EmptyState icon={Briefcase} message="No results" sub="No open jobs could be analysed." />
+          ) : (
+            <div className="space-y-4 py-2">
+              <p className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>
+                AI factual comparison only — the recruiter makes all decisions.
+              </p>
+              {(matchResults ?? []).map((result) => (
+                <div key={result.jobId} className="rounded-lg border p-4 space-y-3" style={{ borderColor: 'var(--brand-border)' }}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold" style={{ color: 'var(--brand-text-primary)' }}>{result.jobTitle}</p>
+                      {result.clientName && (
+                        <p className="text-xs" style={{ color: 'var(--brand-text-muted)' }}>{result.clientName}</p>
+                      )}
+                    </div>
+                    {appliedJobIds.has(result.jobId) ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-100 px-2 py-1 rounded-full flex-shrink-0">
+                        <CheckCircle2 size={11} /> Applied
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs flex-shrink-0"
+                        disabled={applyingJobId === result.jobId}
+                        onClick={() => handleApplyToJob(result)}
+                      >
+                        {applyingJobId === result.jobId
+                          ? <Loader2 size={12} className="animate-spin mr-1" />
+                          : null
+                        }
+                        Apply to This Job
+                      </Button>
+                    )}
+                  </div>
+
+                  {result.error ? (
+                    <p className="text-xs flex items-center gap-1 text-red-600">
+                      <AlertCircle size={11} /> {result.error}
+                    </p>
+                  ) : (
+                    <>
+                      {result.alignmentPoints.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium mb-1" style={{ color: 'var(--brand-success)' }}>Alignment</p>
+                          <ul className="space-y-0.5">
+                            {result.alignmentPoints.map((pt, i) => (
+                              <li key={i} className="text-xs flex items-start gap-1.5">
+                                <span className="text-green-500 mt-0.5 flex-shrink-0">·</span>
+                                <span style={{ color: 'var(--brand-text-primary)' }}>{pt}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {result.gaps.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium mb-1" style={{ color: 'var(--brand-warning)' }}>Gaps / Unknowns</p>
+                          <ul className="space-y-0.5">
+                            {result.gaps.map((g, i) => (
+                              <li key={i} className="text-xs flex items-start gap-1.5">
+                                <span className="text-amber-500 mt-0.5 flex-shrink-0">·</span>
+                                <span style={{ color: 'var(--brand-text-primary)' }}>{g}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {result.clarifyingQuestions.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium mb-1" style={{ color: 'var(--brand-info)' }}>Clarifying Questions</p>
+                          <ul className="space-y-0.5">
+                            {result.clarifyingQuestions.map((q, i) => (
+                              <li key={i} className="text-xs flex items-start gap-1.5">
+                                <span className="text-blue-500 mt-0.5 flex-shrink-0">·</span>
+                                <span style={{ color: 'var(--brand-text-primary)' }}>{q}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

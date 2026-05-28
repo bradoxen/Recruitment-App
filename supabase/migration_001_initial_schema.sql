@@ -488,8 +488,19 @@ CREATE POLICY "agency isolation" ON message_templates
   );
 
 -- ============================================
--- STORAGE BUCKETS (run separately in dashboard or via Supabase JS)
+-- STORAGE BUCKETS (create manually in Supabase Dashboard → Storage)
 -- ============================================
--- Create these buckets in Supabase Dashboard → Storage:
--- 1. "candidates" — private — for CVs and candidate documents
--- 2. "reports"    — private — for generated PDF shortlist reports
+-- Create the following buckets. Do NOT use SQL for bucket creation —
+-- use the Supabase dashboard or the management API.
+--
+-- 1. Name: "candidate-files"   Visibility: Private
+--    Purpose: CVs and candidate documents
+--    Path convention: candidates/{candidate_id}/cv_{timestamp}.pdf
+--                     candidates/{candidate_id}/docs/{type}_{timestamp}.{ext}
+--
+-- 2. Name: "reports"           Visibility: Private
+--    Purpose: Generated PDF shortlist reports
+--    Path convention: reports/{job_id}/shortlist_{timestamp}.pdf
+--
+-- IMPORTANT: The bucket name is "candidate-files" (with a hyphen), NOT "candidates".
+-- All app code uses "candidate-files". Do not create a "candidates" storage bucket.

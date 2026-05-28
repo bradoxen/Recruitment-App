@@ -93,7 +93,10 @@ export async function POST(req: NextRequest) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
       fetch(`${appUrl}/api/ai/parse-cv`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-webhook-secret': process.env.N8N_WEBHOOK_SECRET ?? '',
+        },
         body: JSON.stringify({ candidateId, cvUrl: cv_file_url, cvRawText: cv_raw_text }),
       }).catch(() => { /* non-blocking */ })
     }
