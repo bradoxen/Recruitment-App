@@ -359,22 +359,24 @@ export interface Consent {
 }
 
 // ── DATABASE TYPE (for Supabase client generic) ──────────────────────────────
+// Insert types use Partial so all fields are optional at the type level.
+// The DB itself enforces NOT NULL constraints at runtime.
 
 export type Database = {
   public: {
     Tables: {
-      agencies: { Row: Agency; Insert: Omit<Agency, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Agency> }
-      recruiters: { Row: Recruiter; Insert: Omit<Recruiter, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Recruiter> }
-      clients: { Row: Client; Insert: Omit<Client, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Client> }
-      jobs: { Row: Job; Insert: Omit<Job, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Job> }
-      candidates: { Row: Candidate; Insert: Omit<Candidate, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Candidate> }
-      applications: { Row: Application; Insert: Omit<Application, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Application> }
-      documents: { Row: Document; Insert: Omit<Document, 'id' | 'uploaded_at'>; Update: Partial<Document> }
-      follow_ups: { Row: FollowUp; Insert: Omit<FollowUp, 'id' | 'created_at'>; Update: Partial<FollowUp> }
-      interviews: { Row: Interview; Insert: Omit<Interview, 'id' | 'created_at' | 'updated_at'>; Update: Partial<Interview> }
-      message_templates: { Row: MessageTemplate; Insert: Omit<MessageTemplate, 'id' | 'created_at' | 'updated_at'>; Update: Partial<MessageTemplate> }
-      audit_log: { Row: AuditLog; Insert: Omit<AuditLog, 'id' | 'created_at'>; Update: never }
-      consents: { Row: Consent; Insert: Omit<Consent, 'id' | 'granted_at'>; Update: Partial<Consent> }
+      agencies:          { Row: Agency;           Insert: Partial<Agency>;           Update: Partial<Agency> }
+      recruiters:        { Row: Recruiter;         Insert: Partial<Recruiter>;        Update: Partial<Recruiter> }
+      clients:           { Row: Client;            Insert: Partial<Client>;           Update: Partial<Client> }
+      jobs:              { Row: Job;               Insert: Partial<Job>;              Update: Partial<Job> }
+      candidates:        { Row: Candidate;         Insert: Partial<Candidate>;        Update: Partial<Candidate> }
+      applications:      { Row: Application;       Insert: Partial<Application>;      Update: Partial<Application> }
+      documents:         { Row: Document;          Insert: Partial<Document>;         Update: Partial<Document> }
+      follow_ups:        { Row: FollowUp;          Insert: Partial<FollowUp>;         Update: Partial<FollowUp> }
+      interviews:        { Row: Interview;         Insert: Partial<Interview>;        Update: Partial<Interview> }
+      message_templates: { Row: MessageTemplate;   Insert: Partial<MessageTemplate>;  Update: Partial<MessageTemplate> }
+      audit_log:         { Row: AuditLog;          Insert: Partial<AuditLog>;         Update: never }
+      consents:          { Row: Consent;           Insert: Partial<Consent>;          Update: Partial<Consent> }
     }
   }
 }

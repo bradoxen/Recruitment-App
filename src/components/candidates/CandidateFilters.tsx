@@ -71,7 +71,8 @@ export function CandidateFilters({ filters, onChange }: Props) {
 
   const sortValue = `${filters.sortBy}|${filters.sortDir}`
 
-  function handleSort(val: string) {
+  function handleSort(val: string | null) {
+    if (!val) return
     const [sortBy, sortDir] = val.split('|') as [CandidateFilters['sortBy'], CandidateFilters['sortDir']]
     set({ sortBy, sortDir })
   }
@@ -90,7 +91,7 @@ export function CandidateFilters({ filters, onChange }: Props) {
       </div>
 
       {/* Parse status */}
-      <Select value={filters.parseStatus || 'all'} onValueChange={(v) => set({ parseStatus: v === 'all' ? '' : v as CandidateFilters['parseStatus'] })}>
+      <Select value={filters.parseStatus || 'all'} onValueChange={(v) => v && set({ parseStatus: v === 'all' ? '' : v as CandidateFilters['parseStatus'] })}>
         <SelectTrigger size="sm" className="w-36">
           <SelectValue placeholder="CV status" />
         </SelectTrigger>
@@ -103,7 +104,7 @@ export function CandidateFilters({ filters, onChange }: Props) {
       </Select>
 
       {/* Candidate status */}
-      <Select value={filters.currentStatus || 'all'} onValueChange={(v) => set({ currentStatus: v === 'all' ? '' : v })}>
+      <Select value={filters.currentStatus || 'all'} onValueChange={(v) => v && set({ currentStatus: v === 'all' ? '' : v })}>
         <SelectTrigger size="sm" className="w-36">
           <SelectValue placeholder="Status" />
         </SelectTrigger>
@@ -116,7 +117,7 @@ export function CandidateFilters({ filters, onChange }: Props) {
       </Select>
 
       {/* Source */}
-      <Select value={filters.source || 'all'} onValueChange={(v) => set({ source: v === 'all' ? '' : v })}>
+      <Select value={filters.source || 'all'} onValueChange={(v) => v && set({ source: v === 'all' ? '' : v })}>
         <SelectTrigger size="sm" className="w-32">
           <SelectValue placeholder="Source" />
         </SelectTrigger>

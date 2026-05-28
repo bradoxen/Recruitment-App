@@ -2,8 +2,6 @@
 
 import Link from 'next/link'
 import { MoreHorizontal, MapPin, Briefcase, Calendar } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +55,7 @@ export function CandidateTable({ candidates, onDelete }: Props) {
           </tr>
         </thead>
         <tbody>
-          {candidates.map((c, i) => (
+          {candidates.map((c) => (
             <tr
               key={c.id}
               className="border-b last:border-0 hover:bg-slate-50 transition-colors"

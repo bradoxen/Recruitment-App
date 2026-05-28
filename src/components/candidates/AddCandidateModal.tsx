@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
+import { createDynamicClient } from '@/lib/supabase/client'
 import { MAX_CV_SIZE_BYTES } from '@/lib/utils/constants'
 
 const schema = z.object({
@@ -37,7 +37,7 @@ const schema = z.object({
   current_country:  z.string().optional(),
   current_city:     z.string().optional(),
   primary_role:     z.string().optional(),
-  years_experience: z.coerce.number().min(0).max(60).optional(),
+  years_experience: z.number().min(0).max(60).optional(),
   source:           z.string().min(1, 'Source is required'),
 })
 
@@ -86,7 +86,7 @@ export function AddCandidateModal({ agencyId, recruiterId, children, onCreated }
 
   async function onSubmit(data: FormData) {
     setSubmitting(true)
-    const supabase = createClient()
+    const supabase = createDynamicClient()
 
     try {
       // 1. Create candidate record
@@ -237,14 +237,14 @@ export function AddCandidateModal({ agencyId, recruiterId, children, onCreated }
             </div>
             <div className="space-y-1">
               <Label htmlFor="years_experience">Years Experience</Label>
-              <Input id="years_experience" type="number" min={0} max={60} {...register('years_experience')} placeholder="5" />
+              <Input id="years_experience" type="number" min={0} max={60} {...register('years_experience', { valueAsNumber: true })} placeholder="5" />
             </div>
           </div>
 
           {/* Source */}
           <div className="space-y-1">
             <Label>Source <span className="text-red-500">*</span></Label>
-            <Select value={sourceValue} onValueChange={(v) => setValue('source', v)}>
+            <Select value={sourceValue} onValueChange={(v) => v && setValue('source', v)}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="How did they reach you?" />
               </SelectTrigger>
