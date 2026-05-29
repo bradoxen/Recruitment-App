@@ -37,10 +37,12 @@ const SOURCE_COLORS: Record<string, string> = {
 interface Props {
   application: ApplicationWithCandidate
   onReject: (app: ApplicationWithCandidate) => void
+  onSendFollowUp: (candidateId: string) => void
+  onScheduleInterview: (candidateId: string, applicationId: string) => void
   isOverlay?: boolean
 }
 
-export function KanbanCard({ application, onReject, isOverlay = false }: Props) {
+export function KanbanCard({ application, onReject, onSendFollowUp, onScheduleInterview, isOverlay = false }: Props) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: application.id,
     data: { application },
@@ -92,8 +94,12 @@ export function KanbanCard({ application, onReject, isOverlay = false }: Props) 
             <DropdownMenuItem>
               <Link href={`/candidates/${cand.id}`} className="w-full">View Candidate</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem disabled>Send Follow-up</DropdownMenuItem>
-            <DropdownMenuItem disabled>Schedule Interview</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onSendFollowUp(cand.id)}>
+              Send Follow-up
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onScheduleInterview(cand.id, application.id)}>
+              Schedule Interview
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"

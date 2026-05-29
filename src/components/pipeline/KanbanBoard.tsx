@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { KanbanColumn } from './KanbanColumn'
 import { KanbanCard, type ApplicationWithCandidate } from './KanbanCard'
+import { MessageComposer } from '@/components/messages/MessageComposer'
 import { createDynamicClient } from '@/lib/supabase/client'
 import { APPLICATION_STATUS_LABELS } from '@/lib/utils/constants'
 import type { ApplicationStatus } from '@/lib/types/database'
@@ -74,6 +75,10 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
   const [localApps, setLocalApps] = useState<ApplicationWithCandidate[]>(initialApplications)
   const [activeApp, setActiveApp] = useState<ApplicationWithCandidate | null>(null)
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
+  const [composerCandidateId, setComposerCandidateId] = useState<string | null>(null)
+  const [schedulerOpen, setSchedulerOpen] = useState(false)
+  const [schedulerCandidateId, setSchedulerCandidateId] = useState<string | null>(null)
+  const [schedulerApplicationId, setSchedulerApplicationId] = useState<string | null>(null)
 
   useEffect(() => {
     setLocalApps(initialApplications)
@@ -194,6 +199,17 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
     })
   }
 
+  function handleSendFollowUp(candidateId: string) {
+    setComposerCandidateId(candidateId)
+  }
+
+  function handleScheduleInterview(candidateId: string, applicationId: string) {
+    setSchedulerCandidateId(candidateId)
+    setSchedulerApplicationId(applicationId)
+    setSchedulerOpen(true)
+    toast.info('Interview scheduler coming soon')
+  }
+
   // Group apps into columns
   const byStatus = new Map<ApplicationStatus, ApplicationWithCandidate[]>()
   for (const status of [...ACTIVE_STATUSES, ...ARCHIVED_STATUSES]) {
@@ -244,6 +260,8 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
                 status={status}
                 applications={byStatus.get(status) ?? []}
                 onReject={handleReject}
+                onSendFollowUp={handleSendFollowUp}
+                onScheduleInterview={handleScheduleInterview}
               />
             ))}
           </div>
@@ -252,7 +270,7 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
         <DragOverlay>
           {activeApp ? (
             <div className="rotate-1 shadow-2xl opacity-95 w-60">
-              <KanbanCard application={activeApp} onReject={() => {}} isOverlay />
+              <KanbanCard application={activeApp} onReject={() => {}} onSendFollowUp={() => {}} onScheduleInterview={() => {}} isOverlay />
             </div>
           ) : null}
         </DragOverlay>
@@ -290,6 +308,17 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Follow-up composer */}
+      {composerCandidateId && (
+        <MessageComposer
+          open={!!composerCandidateId}
+          onClose={() => setComposerCandidateId(null)}
+          candidateId={composerCandidateId}
+          agencyId={agencyId}
+          recruiterId={recruiterId}
+        />
+      )}
     </>
   )
 }

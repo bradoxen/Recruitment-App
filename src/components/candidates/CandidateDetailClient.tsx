@@ -23,6 +23,10 @@ import { StatusBadge } from './StatusBadge'
 import { ParseStatusBadge } from './ParseStatusBadge'
 import { MessageComposer } from '@/components/messages/MessageComposer'
 import { MessageThread } from '@/components/messages/MessageThread'
+import { DocumentUploader } from '@/components/documents/DocumentUploader'
+import { DocumentChecklist } from '@/components/documents/DocumentChecklist'
+import { ExpiryWarnings } from '@/components/documents/ExpiryWarnings'
+import { InterviewScheduler } from '@/components/interviews/InterviewScheduler'
 import {
   APPLICATION_STATUS_LABELS,
   APPLICATION_STATUS_COLORS,
@@ -86,6 +90,8 @@ export function CandidateDetailClient({
     new Set(applications.map((app) => (app.job as { id: string } | undefined)?.id).filter((id): id is string => Boolean(id)))
   )
   const [composerOpen, setComposerOpen] = useState(false)
+  const [schedulerOpen, setSchedulerOpen] = useState(false)
+  const [localDocuments, setLocalDocuments] = useState(documents)
 
   const initials = candidate.full_name
     .split(' ')
@@ -262,6 +268,15 @@ export function CandidateDetailClient({
                     </Button>
                   </a>
                 )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 h-7 text-xs"
+                  onClick={() => setSchedulerOpen(true)}
+                >
+                  <Clock size={12} />
+                  Schedule Interview
+                </Button>
               </div>
             </div>
 
@@ -532,35 +547,59 @@ export function CandidateDetailClient({
         </TabsContent>
 
         {/* DOCUMENTS TAB */}
-        <TabsContent value="documents" className="mt-5">
-          {documents.length === 0 ? (
-            <EmptyState icon={FileText} message="No documents" sub="Upload passport, visa, certifications, and other documents." />
-          ) : (
-            <div className="space-y-2">
-              {documents.map((doc) => (
-                <Card key={doc.id} className="p-4 border flex items-center gap-4" style={{ borderColor: 'var(--brand-border)' }}>
-                  <FileText size={20} style={{ color: 'var(--brand-text-muted)' }} className="flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate" style={{ color: 'var(--brand-text-primary)' }}>
-                      {doc.file_name ?? DOCUMENT_TYPE_LABELS[doc.document_type] ?? doc.document_type}
-                    </p>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--brand-text-muted)' }}>
-                      {DOCUMENT_TYPE_LABELS[doc.document_type]} · {formatFileSize(doc.file_size)} · Uploaded {formatDate(doc.uploaded_at)}
-                      {doc.expiry_date && ` · Expires ${formatDate(doc.expiry_date)}`}
-                    </p>
-                  </div>
-                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium flex-shrink-0 ${DOC_VERIFICATION_COLORS[doc.verification_status]}`}>
-                    {DOC_VERIFICATION_LABELS[doc.verification_status]}
-                  </span>
-                  <a href={doc.file_url} target="_blank" rel="noopener noreferrer">
-                    <Button variant="ghost" size="sm" className="h-7 px-2">
-                      <ExternalLink size={13} />
-                    </Button>
-                  </a>
-                </Card>
-              ))}
-            </div>
-          )}
+        <TabsContent value="documents" className="mt-5 space-y-5">
+          {/* Expiry warnings */}
+          <ExpiryWarnings documents={localDocuments} />
+
+          {/* Required docs checklist (derived from active applications) */}
+          {(() => {
+            const requiredTypes = Array.from(new Set(
+              applications.flatMap((app) => {
+                const job = app.job as { documents_required?: import('@/lib/types/database').DocumentType[] } | undefined
+                return job?.documents_required ?? []
+              })
+            ))
+            return (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--brand-text-primary)' }}>
+                  Required Documents
+                </h3>
+                <DocumentChecklist
+                  requiredTypes={requiredTypes}
+                  documents={localDocuments}
+                  agencyId={agencyId}
+                  recruiterId={recruiterId}
+                  onRefresh={async () => {
+                    const { createClient } = await import('@/lib/supabase/client')
+                    const supabase = createClient()
+                    const { data } = await supabase
+                      .from('documents')
+                      .select('*')
+                      .eq('candidate_id', candidate.id)
+                      .order('uploaded_at', { ascending: false })
+                    if (data) setLocalDocuments(data as typeof documents)
+                  }}
+                />
+              </div>
+            )
+          })()}
+
+          {/* Upload new document */}
+          <DocumentUploader
+            candidateId={candidate.id}
+            agencyId={agencyId}
+            recruiterId={recruiterId}
+            onUploadComplete={async () => {
+              const { createClient } = await import('@/lib/supabase/client')
+              const supabase = createClient()
+              const { data } = await supabase
+                .from('documents')
+                .select('*')
+                .eq('candidate_id', candidate.id)
+                .order('uploaded_at', { ascending: false })
+              if (data) setLocalDocuments(data as typeof documents)
+            }}
+          />
         </TabsContent>
 
         {/* MESSAGES TAB */}
@@ -620,6 +659,16 @@ export function CandidateDetailClient({
       <MessageComposer
         open={composerOpen}
         onClose={() => setComposerOpen(false)}
+        candidateId={candidate.id}
+        agencyId={agencyId}
+        recruiterId={recruiterId}
+      />
+
+      {/* Interview Scheduler */}
+      <InterviewScheduler
+        open={schedulerOpen}
+        onClose={() => setSchedulerOpen(false)}
+        onScheduled={() => setSchedulerOpen(false)}
         candidateId={candidate.id}
         agencyId={agencyId}
         recruiterId={recruiterId}

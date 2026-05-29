@@ -25,9 +25,11 @@ interface Props {
   status: ApplicationStatus
   applications: ApplicationWithCandidate[]
   onReject: (app: ApplicationWithCandidate) => void
+  onSendFollowUp: (candidateId: string) => void
+  onScheduleInterview: (candidateId: string, applicationId: string) => void
 }
 
-export function KanbanColumn({ status, applications, onReject }: Props) {
+export function KanbanColumn({ status, applications, onReject, onSendFollowUp, onScheduleInterview }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
 
   return (
@@ -68,7 +70,13 @@ export function KanbanColumn({ status, applications, onReject }: Props) {
         }}
       >
         {applications.map((app) => (
-          <KanbanCard key={app.id} application={app} onReject={onReject} />
+          <KanbanCard
+            key={app.id}
+            application={app}
+            onReject={onReject}
+            onSendFollowUp={onSendFollowUp}
+            onScheduleInterview={onScheduleInterview}
+          />
         ))}
       </div>
     </div>
