@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dialog'
 import { StatusBadge } from './StatusBadge'
 import { ParseStatusBadge } from './ParseStatusBadge'
+import { MessageComposer } from '@/components/messages/MessageComposer'
+import { MessageThread } from '@/components/messages/MessageThread'
 import {
   APPLICATION_STATUS_LABELS,
   APPLICATION_STATUS_COLORS,
@@ -83,6 +85,7 @@ export function CandidateDetailClient({
   const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(
     new Set(applications.map((app) => (app.job as { id: string } | undefined)?.id).filter((id): id is string => Boolean(id)))
   )
+  const [composerOpen, setComposerOpen] = useState(false)
 
   const initials = candidate.full_name
     .split(' ')
@@ -562,35 +565,21 @@ export function CandidateDetailClient({
 
         {/* MESSAGES TAB */}
         <TabsContent value="messages" className="mt-5">
-          {messages.length === 0 ? (
-            <EmptyState icon={MessageSquare} message="No messages" sub="Follow-up messages sent to this candidate will appear here." />
-          ) : (
-            <div className="space-y-3">
-              {messages.map((msg) => (
-                <Card key={msg.id} className="p-4 border" style={{ borderColor: 'var(--brand-border)' }}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${msg.direction === 'outbound' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}>
-                      {msg.direction === 'outbound' ? 'Sent' : 'Received'}
-                    </span>
-                    <span className="text-xs capitalize px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      {msg.channel}
-                    </span>
-                    {msg.ai_drafted && (
-                      <span className="ai-badge">
-                        <Sparkles size={9} className="inline mr-0.5" />AI
-                      </span>
-                    )}
-                    <span className="text-xs ml-auto" style={{ color: 'var(--brand-text-muted)' }}>
-                      {formatRelative(msg.sent_at ?? msg.created_at)}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed" style={{ color: 'var(--brand-text-primary)' }}>
-                    {msg.message_body}
-                  </p>
-                </Card>
-              ))}
-            </div>
-          )}
+          <div className="mb-4 flex items-center justify-between">
+            <p className="text-sm" style={{ color: 'var(--brand-text-muted)' }}>
+              {messages.length === 0 ? 'No messages yet' : `${messages.length} message${messages.length !== 1 ? 's' : ''}`}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-8 text-xs"
+              onClick={() => setComposerOpen(true)}
+            >
+              <MessageSquare size={12} />
+              Send Follow-up
+            </Button>
+          </div>
+          <MessageThread followUps={messages} onSendReply={() => setComposerOpen(true)} />
         </TabsContent>
 
         {/* TIMELINE TAB */}
@@ -626,6 +615,15 @@ export function CandidateDetailClient({
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Send Follow-up Composer */}
+      <MessageComposer
+        open={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        candidateId={candidate.id}
+        agencyId={agencyId}
+        recruiterId={recruiterId}
+      />
 
       {/* Match Results Modal */}
       <Dialog open={matchOpen} onOpenChange={(open) => { if (!matchLoading) setMatchOpen(open) }}>

@@ -1,4 +1,4 @@
-import type { ApplicationStatus, ParseStatus, DocVerification, JobStatus, JobPriority } from '@/lib/types/database'
+import type { ApplicationStatus, ParseStatus, DocVerification, JobStatus, JobPriority, FollowUpStatus } from '@/lib/types/database'
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   applied: 'Applied',
@@ -92,6 +92,24 @@ export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   driving_license: 'Driving License',
   photo: 'Photo',
   other: 'Other',
+}
+
+export const FOLLOW_UP_STATUS_LABELS: Record<FollowUpStatus, string> = {
+  queued:    'Queued',
+  sent:      'Sent',
+  delivered: 'Delivered',
+  read:      'Read',
+  failed:    'Failed',
+  replied:   'Replied',
+}
+
+export const FOLLOW_UP_STATUS_COLORS: Record<FollowUpStatus, string> = {
+  queued:    'bg-slate-100 text-slate-600',
+  sent:      'bg-blue-100 text-blue-700',
+  delivered: 'bg-teal-100 text-teal-700',
+  read:      'bg-green-100 text-green-700',
+  failed:    'bg-red-100 text-red-600',
+  replied:   'bg-emerald-100 text-emerald-800',
 }
 
 export const MAX_CV_SIZE_BYTES = 10 * 1024 * 1024 // 10 MB
