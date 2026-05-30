@@ -38,7 +38,7 @@ export function DashboardClient({ agencyId, initialStats, initialActivity }: Pro
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'candidates', filter: `agency_id=eq.${agencyId}` },
-        (payload) => {
+        () => {
           setStats((prev) => ({ ...prev, totalCandidates: prev.totalCandidates + 1 }))
           toast.info('New candidate received', {
             description: 'A new candidate has been added to the system.',

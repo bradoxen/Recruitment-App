@@ -29,7 +29,7 @@ import { ExpiryWarnings } from '@/components/documents/ExpiryWarnings'
 import { useCurrentRecruiter } from '@/hooks/use-current-recruiter'
 import { getExpiryStatus } from '@/hooks/use-documents'
 import { createDynamicClient } from '@/lib/supabase/client'
-import { formatDate, formatRelative } from '@/lib/utils/formatters'
+import { formatRelative } from '@/lib/utils/formatters'
 import type { Document, DocumentType, Candidate, Job } from '@/lib/types/database'
 
 interface CandidateDocRow {

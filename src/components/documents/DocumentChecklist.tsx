@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckCircle2, XCircle, AlertTriangle, Clock, ExternalLink } from 'lucide-react'
+import { CheckCircle2, XCircle, AlertTriangle, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DOCUMENT_TYPE_LABELS, DOC_VERIFICATION_COLORS, DOC_VERIFICATION_LABELS } from '@/lib/utils/constants'
 import { formatDate } from '@/lib/utils/formatters'

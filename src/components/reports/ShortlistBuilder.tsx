@@ -9,7 +9,6 @@ import {
   RotateCcw,
   FileText,
   Clock,
-  ExternalLink,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -347,7 +346,6 @@ export function ShortlistBuilder({ agencyId, recruiterId, agencyName }: Props) {
 
   // ── Step indicator ───────────────────────────────────────────────────────────
   const STEPS = ['Select Job', 'Select Candidates', 'Preview Report']
-  const currentStepLabel = step === 3 ? 1 : step - 1  // step 3 (loading) maps to step 2 visually
 
   const reportMeta: ReportMeta | null = selectedJob
     ? {

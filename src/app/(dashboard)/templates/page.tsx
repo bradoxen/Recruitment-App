@@ -342,7 +342,7 @@ export default function TemplatesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete template?</AlertDialogTitle>
             <AlertDialogDescription>
-              "{deleteTarget?.name}" will be permanently deleted and removed from all future messages.
+              &ldquo;{deleteTarget?.name}&rdquo; will be permanently deleted and removed from all future messages.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

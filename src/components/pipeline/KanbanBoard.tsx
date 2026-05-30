@@ -76,9 +76,6 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
   const [activeApp, setActiveApp] = useState<ApplicationWithCandidate | null>(null)
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
   const [composerCandidateId, setComposerCandidateId] = useState<string | null>(null)
-  const [schedulerOpen, setSchedulerOpen] = useState(false)
-  const [schedulerCandidateId, setSchedulerCandidateId] = useState<string | null>(null)
-  const [schedulerApplicationId, setSchedulerApplicationId] = useState<string | null>(null)
 
   useEffect(() => {
     setLocalApps(initialApplications)
@@ -203,11 +200,9 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
     setComposerCandidateId(candidateId)
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   function handleScheduleInterview(candidateId: string, applicationId: string) {
-    setSchedulerCandidateId(candidateId)
-    setSchedulerApplicationId(applicationId)
-    setSchedulerOpen(true)
-    toast.info('Interview scheduler coming soon')
+    toast.info('Use the Interviews page to schedule interviews for this candidate.')
   }
 
   // Group apps into columns
@@ -283,7 +278,7 @@ export function KanbanBoard({ applications: initialApplications, recruiterId, ag
           {hiddenRejected > 0 ? `${hiddenRejected} rejected` : ''}
           {hiddenRejected > 0 && hiddenWithdrew > 0 ? ', ' : ''}
           {hiddenWithdrew > 0 ? `${hiddenWithdrew} withdrew` : ''}
-          {' '}— enable "Show archived" to view
+          {' '}— enable &ldquo;Show archived&rdquo; to view
         </p>
       )}
 

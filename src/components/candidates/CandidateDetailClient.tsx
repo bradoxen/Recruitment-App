@@ -30,11 +30,8 @@ import { InterviewScheduler } from '@/components/interviews/InterviewScheduler'
 import {
   APPLICATION_STATUS_LABELS,
   APPLICATION_STATUS_COLORS,
-  DOC_VERIFICATION_COLORS,
-  DOC_VERIFICATION_LABELS,
-  DOCUMENT_TYPE_LABELS,
 } from '@/lib/utils/constants'
-import { formatDate, formatRelative, formatExperience, formatFileSize } from '@/lib/utils/formatters'
+import { formatDate, formatRelative, formatExperience } from '@/lib/utils/formatters'
 import { createDynamicClient } from '@/lib/supabase/client'
 import type { Candidate, Application, Document, FollowUp, AuditLog } from '@/lib/types/database'
 

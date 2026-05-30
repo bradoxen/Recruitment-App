@@ -99,7 +99,6 @@ export default function MessagesPage() {
     all: searched,
   }
 
-  const displayedRows = tabData[activeTab] ?? []
 
   // Thread: all messages for the selected candidate
   const threadMessages = threadCandidate
