@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { AuditLog } from '@/lib/types/database'
@@ -99,6 +100,11 @@ export function RecentActivity({ entries }: RecentActivityProps) {
           })}
         </div>
       </CardContent>
+      <div className="px-6 py-3 border-t" style={{ borderColor: 'var(--brand-border)' }}>
+        <Link href="/audit" className="text-xs font-medium hover:underline" style={{ color: 'var(--brand-accent)' }}>
+          View full audit log →
+        </Link>
+      </div>
     </Card>
   )
 }
