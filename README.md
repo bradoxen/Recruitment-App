@@ -59,38 +59,39 @@ N8N_WEBHOOK_SECRET=               # Shared secret for webhook validation (option
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-### 3. Run the database migration
+### 3. Run the database migrations
 
-1. Open your Supabase project → **SQL Editor**
-2. Paste and run the schema migration SQL (found in `supabase/migrations/`)
-3. This creates all tables: `agencies`, `recruiters`, `candidates`, `applications`, `jobs`, `clients`, `documents`, `follow_ups`, `interviews`, `message_templates`, `audit_log`, `consents`
+Run **both** migration files in Supabase SQL Editor in order:
+
+**Migration 1** — `supabase/migration_001_initial_schema.sql`
+- Creates all tables, enums, indexes, and base RLS policies
+
+**Migration 2** — `supabase/migration_002_fix_rls.sql`
+- Adds missing RLS policies for `agencies`, `consents`, recruiter writes, and repairs `WITH CHECK` clauses on all tables so INSERT/UPDATE work correctly
+
+> Both files are in the `supabase/` folder. Copy each into **Supabase → SQL Editor → New query** and click Run.
 
 ### 4. Create the first admin user
 
 1. Go to **Supabase → Authentication → Users** → Add User
-2. Enter email (e.g. `admin@youragency.com`) and a password
-3. Note the UUID — you'll need it for the recruiter record
+2. Enter your email and a password
+3. Note the UUID — the seed script will link it automatically
 
-### 5. Create agency and recruiter records
+### 5. Load demo data (recommended)
 
-Run in the Supabase SQL Editor:
+```bash
+npm run seed
+```
 
-```sql
--- Create agency
-INSERT INTO agencies (id, name, slug, email, country, city)
-VALUES (gen_random_uuid(), 'Your Agency Name', 'your-agency', 'admin@youragency.com', 'UAE', 'Dubai')
-RETURNING id;
+The seed script:
+- Detects your Supabase auth users automatically
+- Creates ProStaff International agency with 4 recruiters, 3 clients, 10 jobs, 50 candidates, 30 applications, and 210+ audit log entries
+- Links the first auth user as the admin recruiter so you can log in immediately
 
--- Use the returned agency ID:
-INSERT INTO recruiters (agency_id, auth_user_id, full_name, email, role, is_active)
-VALUES (
-  '<agency_id>',
-  '<auth_user_uuid>',
-  'Your Name',
-  'admin@youragency.com',
-  'admin',
-  true
-);
+Re-seed from scratch:
+
+```bash
+npm run seed -- --force
 ```
 
 ### 6. Start the development server
@@ -99,23 +100,7 @@ VALUES (
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and log in.
-
-### 7. (Optional) Load demo data
-
-```bash
-npm run seed
-```
-
-Creates: 1 agency, 4 recruiters, 3 clients, 10 jobs, 50 candidates, 30 applications, 25 documents, 20 follow-ups, 10 interviews, 5 templates, and 185+ audit log entries.
-
-Re-seed from scratch:
-
-```bash
-npm run seed -- --force
-```
-
-> After seeding, create auth users in Supabase dashboard and update `recruiters.auth_user_id` to match.
+Open [http://localhost:3000](http://localhost:3000) and log in with the email you created in step 4.
 
 ---
 
@@ -126,8 +111,8 @@ npm run seed -- --force
 | `npm run dev` | Start development server |
 | `npm run build` | Production build |
 | `npm run lint` | ESLint |
-| `npm run seed` | Populate demo data |
-| `npm run seed -- --force` | Clear and re-seed |
+| `npm run seed` | Populate demo data (links your auth user automatically) |
+| `npm run seed -- --force` | Clear all data and re-seed |
 
 ---
 
@@ -207,3 +192,50 @@ x-webhook-secret: <your_secret>
 ```
 
 New candidates appear in the dashboard automatically via Supabase Realtime.
+
+---
+
+## Troubleshooting
+
+### Pages show empty data or "Account not configured"
+
+RLS (Row Level Security) policies control what each user can see. If data isn't loading:
+
+1. Make sure you ran **both** migration files (see Setup step 3)
+2. Check that your auth user is linked to a recruiter record:
+
+```sql
+-- Run in Supabase SQL Editor
+SELECT r.full_name, r.email, r.role, r.auth_user_id, a.name AS agency
+FROM recruiters r
+JOIN agencies a ON a.id = r.agency_id
+WHERE r.auth_user_id IS NOT NULL;
+```
+
+If this returns empty, your auth user isn't linked. Fix it with:
+
+```sql
+-- Replace YOUR-AUTH-UUID with your UUID from Supabase → Authentication → Users
+UPDATE recruiters
+SET auth_user_id = 'YOUR-AUTH-UUID'
+WHERE email = 'your-login-email@example.com';
+```
+
+Or re-run the seed — it auto-links the first auth user:
+
+```bash
+npm run seed -- --force
+```
+
+### Debug endpoint
+
+While running locally, visit `/api/debug/me` after logging in to see:
+- Your auth user ID and email
+- Whether a recruiter record is linked
+- Record counts per table
+
+### Seed linked the wrong user
+
+The seed links the **first** auth user returned by Supabase. If you have multiple auth users and the wrong one was linked, either:
+- Delete the other auth users from Supabase → Authentication → Users, then re-seed
+- Or run the manual SQL above to link your specific UUID

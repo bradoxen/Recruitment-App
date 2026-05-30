@@ -1,6 +1,9 @@
 -- ============================================================
 -- AI Recruitment Operations System — Initial Schema Migration
 -- Run this in Supabase SQL Editor (Dashboard → SQL Editor → New query)
+--
+-- IMPORTANT: After running this, also run migration_002_fix_rls.sql
+-- to add the missing RLS policies required for the app to function.
 -- ============================================================
 
 -- ============================================
