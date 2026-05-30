@@ -70,12 +70,14 @@ async function upsert<T extends object>(table: string, rows: T | T[], onConflict
 
 // ── Data definitions ─────────────────────────────────────────────────────────
 
-const AGENCY_ID = uuid()
+const AGENCY_ID     = uuid()
 const RECRUITER_IDS = [uuid(), uuid(), uuid(), uuid()]
-const CLIENT_IDS   = [uuid(), uuid(), uuid()]
-const JOB_IDS      = Array.from({ length: 10 }, uuid)
+const CLIENT_IDS    = [uuid(), uuid(), uuid()]
+const JOB_IDS       = Array.from({ length: 10 }, uuid)
 const CANDIDATE_IDS = Array.from({ length: 50 }, uuid)
 const TEMPLATE_IDS  = Array.from({ length: 5 }, uuid)
+
+// RECRUITERS is built inside seed() after resolving the primary auth user
 
 // ── Agency ───────────────────────────────────────────────────────────────────
 const AGENCY = {
@@ -90,13 +92,15 @@ const AGENCY = {
   settings: {},
 }
 
-// ── Recruiters ───────────────────────────────────────────────────────────────
-const RECRUITERS = [
-  { id: RECRUITER_IDS[0], agency_id: AGENCY_ID, full_name: 'Sarah Khan',      email: 'sarah@prostaff.com',  role: 'admin',     is_active: true },
-  { id: RECRUITER_IDS[1], agency_id: AGENCY_ID, full_name: 'Ahmed Al-Rashid', email: 'ahmed@prostaff.com',  role: 'recruiter', is_active: true },
-  { id: RECRUITER_IDS[2], agency_id: AGENCY_ID, full_name: 'Maria Santos',    email: 'maria@prostaff.com',  role: 'recruiter', is_active: true },
-  { id: RECRUITER_IDS[3], agency_id: AGENCY_ID, full_name: 'James Wilson',    email: 'james@prostaff.com',  role: 'recruiter', is_active: true },
-]
+// RECRUITERS is constructed in seed() after resolving the primary auth user
+function buildRecruiters(primaryUserId: string, primaryEmail: string) {
+  return [
+    { id: RECRUITER_IDS[0], agency_id: AGENCY_ID, auth_user_id: primaryUserId, full_name: 'Sarah Khan',      email: primaryEmail,             role: 'admin',     is_active: true },
+    { id: RECRUITER_IDS[1], agency_id: AGENCY_ID, auth_user_id: null,          full_name: 'Ahmed Al-Rashid', email: 'ahmed@prostaff.com',     role: 'recruiter', is_active: true },
+    { id: RECRUITER_IDS[2], agency_id: AGENCY_ID, auth_user_id: null,          full_name: 'Maria Santos',    email: 'maria@prostaff.com',     role: 'recruiter', is_active: true },
+    { id: RECRUITER_IDS[3], agency_id: AGENCY_ID, auth_user_id: null,          full_name: 'James Wilson',    email: 'james@prostaff.com',     role: 'recruiter', is_active: true },
+  ]
+}
 
 // ── Clients ──────────────────────────────────────────────────────────────────
 const CLIENTS = [
@@ -601,28 +605,48 @@ function buildAuditLog(candidateIds: string[], applicationIds: string[]) {
 }
 
 // ── Clear existing data ──────────────────────────────────────────────────────
-async function clearData() {
+async function clearData(existingAgencyId: string) {
   console.log('  Clearing existing data…')
-  const tables = ['audit_log','interviews','follow_ups','documents','applications','message_templates','candidates','jobs','clients','recruiters','agencies']
-  for (const table of tables) {
-    const { error } = await supabase.from(table).delete().eq('agency_id', AGENCY_ID)
+  // Delete in FK dependency order (children first, then parents)
+  const childTables = ['audit_log','interviews','follow_ups','documents','applications','message_templates','candidates','jobs','clients','recruiters']
+  for (const table of childTables) {
+    const { error } = await supabase.from(table).delete().eq('agency_id', existingAgencyId)
     if (error && !error.message.includes('does not exist')) console.warn(`  ⚠ clear ${table}: ${error.message}`)
   }
+  await supabase.from('agencies').delete().eq('id', existingAgencyId)
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 async function seed() {
   console.log('🌱 ProStaff seed starting…')
 
+  // 0. Resolve primary auth user — required to link the admin recruiter
+  console.log('\n🔐 Looking up auth users…')
+  const { data: { users: authUsers }, error: authErr } = await supabase.auth.admin.listUsers()
+  if (authErr) {
+    console.error('❌  Cannot list auth users:', authErr.message)
+    console.error('    Ensure SUPABASE_SERVICE_ROLE_KEY is set correctly.')
+    process.exit(1)
+  }
+  if (!authUsers?.length) {
+    console.error('❌  No auth users found.')
+    console.error('    Create a user first: Supabase Dashboard → Authentication → Users → Add User')
+    process.exit(1)
+  }
+  const primaryUser = authUsers[0]
+  console.log(`  Found ${authUsers.length} auth user(s):`)
+  authUsers.forEach((u) => console.log(`    - ${u.email} (${u.id})`))
+  console.log(`\n  Linking as admin: ${primaryUser.email} → Sarah Khan`)
+
   // Check if agency already seeded
   const { data: existingAgency } = await supabase.from('agencies').select('id').eq('slug', AGENCY.slug).single()
   if (existingAgency) {
     if (!FORCE) {
-      console.log('⚡ Agency already exists. Run with --force to re-seed.')
+      console.log('\n⚡ Agency already exists. Run with --force to re-seed.')
       process.exit(0)
     }
-    console.log('⚡ Force flag set — clearing and re-seeding…')
-    await clearData()
+    console.log('\n⚡ Force flag set — clearing and re-seeding…')
+    await clearData(existingAgency.id)
   }
 
   // 1. Agency
@@ -631,8 +655,9 @@ async function seed() {
   if (!agency) { console.error('Failed to create agency'); process.exit(1) }
   console.log(`  ✓ ${AGENCY.name}`)
 
-  // 2. Recruiters
+  // 2. Recruiters — first one is linked to the actual logged-in user
   console.log('\n👥 Creating recruiters…')
+  const RECRUITERS = buildRecruiters(primaryUser.id, primaryUser.email ?? 'sarah@prostaff.com')
   await insert('recruiters', RECRUITERS, 'recruiters')
 
   // 3. Clients
@@ -677,22 +702,31 @@ async function seed() {
   // 11. Audit log
   console.log('\n🔍 Creating audit log entries…')
   const auditEntries = buildAuditLog(CANDIDATE_IDS, filledAppIds)
-  // Insert in batches to avoid payload limits
   const BATCH = 50
   let total = 0
   for (let i = 0; i < auditEntries.length; i += BATCH) {
-    const batch = auditEntries.slice(i, i + BATCH)
-    await insert('audit_log', batch)
-    total += batch.length
+    await insert('audit_log', auditEntries.slice(i, i + BATCH))
+    total += auditEntries.slice(i, i + BATCH).length
   }
   console.log(`  ✓ ${total} audit log entries`)
 
-  console.log('\n✅ Seed complete!')
-  console.log(`\n🔑 Next steps:`)
-  console.log(`   1. Create auth users in Supabase dashboard → Authentication → Users`)
-  console.log(`   2. Update recruiters.auth_user_id to match the auth user UUIDs`)
-  console.log(`   3. Open https://your-app-url and log in with sarah@prostaff.com`)
-  console.log(`\n   Agency ID: ${AGENCY_ID}`)
+  // ── Summary ──────────────────────────────────────────────────────────────
+  console.log('\n' + '─'.repeat(52))
+  console.log('✅  Seed complete!\n')
+  console.log(`   Your login:      ${primaryUser.email}`)
+  console.log(`   Linked as:       Sarah Khan (Admin)`)
+  console.log(`   Agency:          ProStaff International\n`)
+  console.log('   Data created:')
+  console.log('     • 50 candidates  (20 healthcare, 15 construction, 15 IT)')
+  console.log('     • 10 jobs across 3 clients')
+  console.log('     • 30 applications in various pipeline stages')
+  console.log('     • 25 documents (some expiring soon)')
+  console.log('     • 20 messages (WhatsApp + email)')
+  console.log('     • 10 interviews (2 today, 3 future, 3 completed)')
+  console.log('     • 5 message templates')
+  console.log(`     • ${total} audit log entries\n`)
+  console.log(`   → Go to http://localhost:3000 and log in with ${primaryUser.email}`)
+  console.log('─'.repeat(52))
 }
 
 seed().catch((err) => {

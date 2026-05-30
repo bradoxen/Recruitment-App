@@ -16,11 +16,25 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  const { data: recruiter } = await supabase
+  let { data: recruiter } = await supabase
     .from('recruiters')
     .select('*')
     .eq('auth_user_id', user.id)
-    .single()
+    .maybeSingle()
+
+  // Email fallback — handles seed data where auth_user_id wasn't set yet
+  if (!recruiter && user.email) {
+    const { data: byEmail } = await supabase
+      .from('recruiters')
+      .select('*')
+      .eq('email', user.email)
+      .maybeSingle()
+
+    if (byEmail) {
+      recruiter = byEmail
+      // Auto-link is handled client-side by use-current-recruiter hook
+    }
+  }
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ backgroundColor: 'var(--brand-bg)' }}>

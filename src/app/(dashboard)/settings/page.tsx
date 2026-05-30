@@ -367,27 +367,63 @@ export default function SettingsPage() {
   const [agency, setAgency] = useState<Agency | null>(null)
   const [currentRecruiter, setCurrentRecruiter] = useState<Recruiter | null>(null)
   const [loading, setLoading] = useState(true)
+  const [setupError, setSetupError] = useState<string | null>(null)
 
   useEffect(() => {
     const supabase = createDynamicClient()
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return
-      supabase.from('recruiters').select('*').eq('auth_user_id', user.id).single().then(({ data: rec }) => {
-        if (!rec) return
-        setCurrentRecruiter(rec as Recruiter)
-        supabase.from('agencies').select('*').eq('id', rec.agency_id).single().then(({ data: ag }) => {
-          if (ag) setAgency(ag as Agency)
+      if (!user) { setSetupError('Not authenticated'); setLoading(false); return }
+
+      async function load() {
+        // Primary lookup by auth_user_id
+        let { data: rec } = await supabase.from('recruiters').select('*').eq('auth_user_id', user!.id).maybeSingle()
+
+        // Email fallback
+        if (!rec && user!.email) {
+          const { data: byEmail } = await supabase.from('recruiters').select('*').eq('email', user!.email).maybeSingle()
+          if (byEmail) {
+            rec = byEmail
+            // Auto-link so future loads use auth_user_id directly
+            createDynamicClient().from('recruiters').update({ auth_user_id: user!.id }).eq('id', (byEmail as Recruiter).id).then(() => {})
+          }
+        }
+
+        if (!rec) {
+          setSetupError(`No recruiter profile found for ${user!.email ?? user!.id}. Run npm run seed -- --force to create demo data.`)
           setLoading(false)
-        })
-      })
+          return
+        }
+
+        setCurrentRecruiter(rec as Recruiter)
+        const { data: ag } = await supabase.from('agencies').select('*').eq('id', (rec as Recruiter).agency_id).maybeSingle()
+        if (ag) setAgency(ag as Agency)
+        setLoading(false)
+      }
+
+      load()
     })
   }, [])
 
-  if (loading || !agency || !currentRecruiter) {
+  if (loading) {
     return (
       <div>
         <h1 className="text-xl font-bold mb-6" style={{ color: 'var(--brand-text-primary)' }}>Settings</h1>
         <p className="text-sm" style={{ color: 'var(--brand-text-muted)' }}>Loading…</p>
+      </div>
+    )
+  }
+
+  if (setupError || !agency || !currentRecruiter) {
+    return (
+      <div>
+        <h1 className="text-xl font-bold mb-4" style={{ color: 'var(--brand-text-primary)' }}>Settings</h1>
+        <div className="rounded-xl border bg-amber-50 border-amber-200 p-6 max-w-lg">
+          <p className="font-semibold text-amber-900 mb-1">Account not configured</p>
+          <p className="text-sm text-amber-800">
+            {setupError ?? 'Unable to load recruiter profile.'}{' '}
+            Run <code className="bg-amber-100 px-1 rounded">npm run seed -- --force</code> to set up demo data.
+          </p>
+        </div>
       </div>
     )
   }
