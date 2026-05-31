@@ -31,7 +31,6 @@ yarn-error.log*
 
 # Playwright
 playwright/.auth/
-playwright-report/
 test-results/
 
 # vercel
