@@ -108,14 +108,14 @@ export function MessageComposer({ open, onClose, candidateId, applicationId, age
 
   function handleTemplateSelect(templateId: string) {
     setSelectedTemplateId(templateId)
-    if (!templateId || !candidate) return
+    if (!templateId) return
 
     const tmpl = templates.find((t) => t.id === templateId)
     if (!tmpl) return
 
     const vars: Record<string, string> = {
-      candidate_name:       candidate.full_name,
-      candidate_first_name: candidate.first_name ?? candidate.full_name.split(' ')[0] ?? '',
+      candidate_name:       candidate?.full_name ?? '',
+      candidate_first_name: candidate?.first_name ?? candidate?.full_name?.split(' ')[0] ?? '',
       recruiter_name:       recruiterName,
     }
 
@@ -261,7 +261,11 @@ export function MessageComposer({ open, onClose, candidateId, applicationId, age
                 onValueChange={(v) => { if (v !== null) handleTemplateSelect(v) }}
               >
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Custom message (no template)" />
+                  <SelectValue placeholder="Custom message (no template)">
+                    {selectedTemplateId
+                      ? (templates.find((t) => t.id === selectedTemplateId)?.name ?? 'Template')
+                      : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">Custom message</SelectItem>
