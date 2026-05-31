@@ -622,7 +622,7 @@ async function seed() {
 
   // 0. Resolve primary auth user — required to link the admin recruiter
   console.log('\n🔐 Looking up auth users…')
-  const { data: { users: authUsers }, error: authErr } = await supabase.auth.admin.listUsers()
+  const { data: { users: authUsers }, error: authErr } = await supabase.auth.admin.listUsers() as unknown as { data: { users: { id: string; email?: string }[] }; error: Error | null }
   if (authErr) {
     console.error('❌  Cannot list auth users:', authErr.message)
     console.error('    Ensure SUPABASE_SERVICE_ROLE_KEY is set correctly.')
