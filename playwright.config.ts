@@ -14,6 +14,18 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: [['html', { outputFolder: 'playwright-report' }], ['line']],
+
+  // Start Next.js dev server automatically before tests.
+  // reuseExistingServer: if already running on port 3000, skip starting a new one.
+  webServer: {
+    command: 'npx next dev',
+    url: BASE_URL,
+    reuseExistingServer: true,
+    timeout: 120000,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  },
+
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',

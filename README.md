@@ -113,6 +113,61 @@ Open [http://localhost:3000](http://localhost:3000) and log in with the email yo
 | `npm run lint` | ESLint |
 | `npm run seed` | Populate demo data (links your auth user automatically) |
 | `npm run seed -- --force` | Clear all data and re-seed |
+| `npm test` | Run Playwright E2E tests (headless) |
+| `npm run test:headed` | Run tests with browser visible |
+| `npm run test:ui` | Open Playwright interactive UI |
+| `npm run test:report` | Open last test report in browser |
+
+---
+
+## Running E2E Tests
+
+The test suite uses [Playwright](https://playwright.dev) and covers all 13 pages and 154 test cases.
+
+### 1. Create `.env.test`
+
+```bash
+copy .env.test.example .env.test
+```
+
+The default seed credentials are already filled in:
+
+```env
+TEST_EMAIL=admin@prostaff.com
+TEST_PASSWORD=1234
+```
+
+Change these if you used different credentials when creating your Supabase auth user.
+
+### 2. Run the tests
+
+Playwright will start the dev server automatically if one isn't already running:
+
+```bash
+npm test
+```
+
+Or start the dev server yourself first (faster startup, no waiting):
+
+```bash
+# Terminal 1
+npm run dev
+
+# Terminal 2
+npm test
+```
+
+Playwright detects the existing server on port 3000 and skips starting a new one (`reuseExistingServer: true`).
+
+### 3. Other test modes
+
+```bash
+npm run test:headed   # watch the browser while tests run
+npm run test:ui       # Playwright's interactive UI with time-travel debugging
+npm run test:report   # open the HTML report from the last run
+```
+
+> **Note:** Run `npm run seed` before testing so the database has the expected seed data (50 candidates, 10 jobs, 3 clients, 5 templates, 210+ audit log entries).
 
 ---
 
